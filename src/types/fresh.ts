@@ -20,13 +20,7 @@ export type AmazonFreshSort =
   | "date-desc-rank"
   | "exact-aware-popularity-rank";
 
-export type GroceryIconType = "milk" | "eggs" | "produce" | "berry" | "bread" | "pantry";
-
-export type RunMode = "demo" | "live";
-
 export type OutputView = "cards" | "table" | "filters" | "json" | "request";
-
-export type SnippetLang = "curl" | "python" | "javascript" | "node";
 
 export type FlagFilter = "all" | "organic" | "prime" | "deal" | "sponsored";
 
@@ -39,14 +33,11 @@ export interface DomainMeta {
   flag: string;
   currency: string;
   symbol: string;
-  rate: number;
   sampleZip: string;
-  formatLabel: string;
   placeholder: string;
   pattern: RegExp;
   hint: string;
   error: string;
-  deliverySlot: string;
 }
 
 export interface ResultTypeMeta {
@@ -59,13 +50,6 @@ export interface SortOptionMeta {
   value: AmazonFreshSort;
   label: string;
   desc: string;
-}
-
-export interface SearchPreset {
-  query: string;
-  type: AmazonFreshResultType;
-  sort?: AmazonFreshSort;
-  page?: number;
 }
 
 export interface AmazonFreshRequestPayload {
@@ -102,7 +86,6 @@ export interface FreshProductItem {
   stock_status: string;
   url: string;
   image_url?: string;
-  icon: GroceryIconType;
 }
 
 export interface FreshFacetBucket {
@@ -136,7 +119,6 @@ export interface FreshSpellCheck {
 export interface NormalizedFreshResponse {
   status_code: number;
   status: string;
-  source: RunMode;
   endpoint: string;
   query: string;
   domain: string;

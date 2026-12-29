@@ -5,7 +5,6 @@ import type {
   FreshPagination,
   FreshProductItem,
   FreshSpellCheck,
-  GroceryIconType,
   NormalizedFreshResponse,
 } from "../types/fresh";
 import { validateEndpointUrl } from "../utils/validation";
@@ -16,8 +15,8 @@ import { validateEndpointUrl } from "../utils/validation";
  * TODO(security): For production multi-user deployments, route requests through
  * a server-side Backend-for-Frontend (BFF) that attaches X-API-Key from server
  * secrets so end-users do not pass API keys directly from the browser.
- * In this standalone developer tool, the manually entered API key is kept ONLY
- * in React memory (never persisted to localStorage/sessionStorage or logged).
+ * The manually entered API key is kept strictly in React memory (never persisted
+ * to localStorage, sessionStorage, cookies, or logged).
  */
 
 function parseNumber(value: unknown, fallback = 0): number {
@@ -25,16 +24,6 @@ function parseNumber(value: unknown, fallback = 0): number {
   const cleaned = String(value ?? "").replace(/[^0-9.-]/g, "");
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function inferIcon(text: string): GroceryIconType {
-  const hay = text.toLowerCase();
-  if (/milk|yogurt|cheese|butter|cream|dairy/.test(hay)) return "milk";
-  if (/\beggs?\b/.test(hay)) return "eggs";
-  if (/bread|bakery|bun|bagel|sourdough|toast/.test(hay)) return "bread";
-  if (/berry|berries|strawberry|blueberry|apple|tomato|fruit/.test(hay)) return "berry";
-  if (/avocado|spinach|broccoli|carrot|vegetable|lettuce|salad|produce/.test(hay)) return "produce";
-  return "pantry";
 }
 
 function asArray(value: unknown): Record<string, unknown>[] {
@@ -53,12 +42,11 @@ function normalizeItem(
   const mrpStr = String(row.mrp ?? row.original_price ?? "");
   const extractedPrice = parseNumber(row.extracted_price ?? row.price, 0);
   const extractedMrp = parseNumber(row.extracted_mrp ?? row.mrp ?? row.original_price, 0);
-  const discount =
-    row.discount
-      ? String(row.discount)
-      : extractedMrp > extractedPrice && extractedPrice > 0
-        ? `${Math.round(((extractedMrp - extractedPrice) / extractedMrp) * 100)}% off`
-        : null;
+  const discount = row.discount
+    ? String(row.discount)
+    : extractedMrp > extractedPrice && extractedPrice > 0
+      ? `${Math.round(((extractedMrp - extractedPrice) / extractedMrp) * 100)}% off`
+      : null;
 
   const rawImage = Array.isArray(row.image)
     ? String(row.image[0] ?? "")
@@ -66,7 +54,9 @@ function normalizeItem(
       ? row.image
       : typeof row.thumbnail === "string"
         ? row.thumbnail
-        : "";
+        : typeof row.main_image === "string"
+          ? row.main_image
+          : "";
 
   const stars = parseNumber(row.stars ?? row.rating, 0);
   const reviews = Math.round(parseNumber(row.total_reviews ?? row.reviews_count ?? row.reviews, 0));
@@ -75,7 +65,7 @@ function normalizeItem(
     position: Number(row.position ?? row.absolute_position ?? index + 1) || index + 1,
     asin: String(row.asin ?? row.id ?? "—"),
     title,
-    brand: String(row.brand ?? row.manufacturer ?? "Amazon Fresh"),
+    brand: String(row.brand ?? row.manufacturer ?? ""),
     category: String(row.category ?? "Groceries"),
     price: priceStr || (extractedPrice > 0 ? `${dMeta.symbol}${extractedPrice.toFixed(2)}` : "—"),
     extracted_price: extractedPrice,
@@ -92,26 +82,19 @@ function normalizeItem(
     limited_time_deal: Boolean(row.limited_time_deal),
     climate_pledge_friendly: Boolean(row.climate_pledge_friendly),
     sponsored: Boolean(row.sponsored ?? sponsoredDefault),
-    delivery_slot: String(row.delivery_slot ?? row.delivery ?? dMeta.deliverySlot),
-    stock_status: String(row.stock_status ?? row.availability ?? "In Stock"),
-    url: String(row.url ?? row.link ?? row.optimized_url ?? `https://www.${dMeta.domain}/dp/${String(row.asin ?? "")}`),
+    delivery_slot: String(row.delivery_slot ?? row.delivery ?? ""),
+    stock_status: String(row.stock_status ?? row.availability ?? ""),
+    url: String(
+      row.url ?? row.link ?? row.optimized_url ?? (row.asin ? `https://www.${dMeta.domain}/dp/${String(row.asin)}` : "")
+    ),
     image_url: rawImage || undefined,
-    icon: inferIcon(title),
   };
 }
 
 function deriveFiltering(raw: Record<string, unknown>, items: FreshProductItem[]): FreshFiltering | undefined {
   const src = (raw.filtering ?? raw.filters) as Record<string, unknown> | undefined;
-  if (!src && items.length === 0) return undefined;
 
-  const catMap: Record<string, number> = {};
-  const brandMap: Record<string, number> = {};
-  items.forEach((item) => {
-    catMap[item.category] = (catMap[item.category] || 0) + 1;
-    brandMap[item.brand] = (brandMap[item.brand] || 0) + 1;
-  });
-
-  if (src && (Array.isArray(src.categories) || Array.isArray(src.brands))) {
+  if (src && (Array.isArray(src.categories) || Array.isArray(src.brands) || Array.isArray(src.price_ranges))) {
     return {
       categories: asArray(src.categories).map((c) => ({
         name: String(c.name ?? c.label ?? "Category"),
@@ -132,6 +115,15 @@ function deriveFiltering(raw: Record<string, unknown>, items: FreshProductItem[]
     };
   }
 
+  if (items.length === 0) return undefined;
+
+  const catMap: Record<string, number> = {};
+  const brandMap: Record<string, number> = {};
+  items.forEach((item) => {
+    if (item.category) catMap[item.category] = (catMap[item.category] || 0) + 1;
+    if (item.brand) brandMap[item.brand] = (brandMap[item.brand] || 0) + 1;
+  });
+
   return {
     categories: Object.entries(catMap).map(([name, count]) => ({ name, count })),
     brands: Object.entries(brandMap).map(([name, count]) => ({ name, count })),
@@ -144,7 +136,11 @@ function deriveFiltering(raw: Record<string, unknown>, items: FreshProductItem[]
   };
 }
 
-function normalizePagination(raw: Record<string, unknown>, payload: AmazonFreshRequestPayload, count: number): FreshPagination | undefined {
+function normalizePagination(
+  raw: Record<string, unknown>,
+  payload: AmazonFreshRequestPayload,
+  count: number
+): FreshPagination | undefined {
   const src = raw.pagination as Record<string, unknown> | undefined;
   if (!src && payload.type !== "pagination") return undefined;
   const current = parseNumber(src?.current_page ?? payload.page ?? 1, 1);
@@ -203,7 +199,7 @@ export async function runLiveAmazonFreshExtraction(params: {
 
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) {
-      throw new Error("Authentication failed (HTTP " + res.status + "). Check your X-API-Key and try again.");
+      throw new Error(`Authentication failed (HTTP ${res.status}). Check your X-API-Key and try again.`);
     }
     if (res.status === 429) {
       throw new Error("Rate limit exceeded (HTTP 429). Please wait a moment and retry.");
@@ -247,7 +243,6 @@ export async function runLiveAmazonFreshExtraction(params: {
   return {
     status_code: Number(body.status_code ?? res.status) || res.status,
     status: String(body.status ?? "success"),
-    source: "live",
     endpoint: params.endpoint.trim(),
     query: String(dataNode.query ?? params.payload.query),
     domain: String(dataNode.domain ?? params.payload.domain),
