@@ -13,7 +13,7 @@
  */
 
 export function getConfiguredApiKey(): string {
-  return (import.meta.env.VITE_GCRAWL_API_KEY || "gc-gAAAAABquhUTuSHjo_VnhUCHHt1rNYcNUPvoBtvfbn9H1kdzQbjFXqeKQbgAg6_eieuKxGXGqMNjQj1PcMi7-GixrwqNF2qLfg==").trim();
+  return (import.meta.env.VITE_GCRAWL_API_KEY || "YOUR_API_KEY").trim();
 }
 
 export function buildApiRequestHeaders(explicitApiKey?: string): Record<string, string> {
