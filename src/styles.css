@@ -1714,40 +1714,6 @@ body {
   color: var(--primary);
 }
 
-.gc-signin-link {
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--text-secondary);
-  text-decoration: none;
-  padding: 6px 8px;
-  transition: color 0.15s ease;
-}
-
-.gc-signin-link:hover {
-  color: var(--primary);
-}
-
-.gc-cta-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 16px;
-  border-radius: 11px;
-  background: var(--primary);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: 0 4px 12px -4px rgba(6, 74, 145, 0.45);
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.gc-cta-btn:hover {
-  background: var(--primary-hover);
-  transform: translateY(-1px);
-}
-
 .gc-menu-btn {
   display: none;
   width: 38px;
@@ -1790,16 +1756,6 @@ body {
   background: var(--pill-bg);
   color: var(--primary);
   font-weight: 600;
-}
-
-.gc-mobile-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.gc-mobile-actions .btn {
-  text-decoration: none;
 }
 
 /* Footer */
@@ -1995,9 +1951,7 @@ body {
 }
 
 @media (max-width: 1060px) {
-  .gc-nav,
-  .gc-signin-link,
-  .gc-cta-btn {
+  .gc-nav {
     display: none;
   }
 
@@ -2013,9 +1967,5 @@ body {
 @media (max-width: 640px) {
   .gc-footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gc-github-pill span {
-    display: none;
   }
 }
