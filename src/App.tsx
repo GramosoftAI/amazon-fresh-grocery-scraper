@@ -32,7 +32,7 @@ import {
   validateZip,
 } from "./utils/validation";
 
-const RESULTS_PER_PAGE = 10;
+const RESULTS_PER_PAGE = 12;
 
 const DOMAIN_OPTIONS: DropdownOption[] = DOMAINS.map((d) => ({
   value: d.domain,
