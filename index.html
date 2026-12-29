@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#064a91">
+  <meta name="description"
+    content="Standalone Amazon Fresh Groceries Extractor web view based on the GcrawlAI /api/v1/amazon-fresh extractor concept.">
+  <title>Amazon Fresh Groceries Extractor — GcrawlAI</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+
+<body>
+  <header class="navbar" id="top">
+    <div class="container navbar-inner">
+      <a class="brand" href="#top" aria-label="GcrawlAI Amazon Fresh Extractor Home">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 10h18l-1.6 11a2 2 0 0 1-2 1.7H8.6a2 2 0 0 1-2-1.7L5 10Z"></path>
+            <path d="M9 10V7.5a5 5 0 0 1 10 0V10"></path>
+            <path d="M14 14.5c2.2 0 3.6 1.3 3.6 3.5-2.2 0-3.6-1.3-3.6-3.5Z"></path>
+            <path d="M14 18c-1.8 0-3-1.1-3-2.9 1.8 0 3 1.1 3 2.9Z"></path>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">GcrawlAI</span>
+          <span class="brand-sub">Amazon Fresh Extractor</span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary sections">
+        <a href="#extractor" class="nav-link active">Extractor</a>
+        <a href="#results" class="nav-link">Results</a>
+        <a href="#api-docs" class="nav-link">API Schema</a>
+        <a href="#code-snippets" class="nav-link">Code</a>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="endpoint-chip" title="Target API endpoint concept">
+          <span class="method-badge">POST</span>
+          <span class="mono">/api/v1/amazon-fresh</span>
+        </span>
+        <button type="button" id="themeToggle" class="icon-btn" aria-label="Toggle color theme"
+          title="Toggle light/dark theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="breadcrumb" aria-label="Breadcrumb">
+          <span>Extractors</span>
+          <span class="breadcrumb-sep">/</span>
+          <span>Amazon</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="breadcrumb-current">Fresh Groceries</span>
+        </div>
+
+        <div class="hero-top">
+          <div class="hero-copy">
+            <div class="hero-badges">
+              <span class="pill pill-fresh">
+                <span class="status-dot" aria-hidden="true"></span>
+                Amazon Fresh
+              </span>
+              <span class="pill pill-blue">Zero-Code Grocery Extractor</span>
+              <span class="pill pill-neutral">Interactive Preview</span>
+            </div>
+            <h1>Extract Amazon Fresh Groceries</h1>
+            <p class="hero-desc">
+              Search Amazon Fresh across 5 regional stores by keyword, delivery ZIP/postal code, result type,
+              sorting mode, and page number to preview clean structured grocery JSON, filters, and product tables.
+            </p>
+          </div>
+
+          <div class="hero-stats" aria-label="Extractor capabilities">
+            <div class="stat-card">
+              <span class="stat-value">5</span>
+              <span class="stat-label">Regional Stores</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">5</span>
+              <span class="stat-label">Result Types</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">6</span>
+              <span class="stat-label">Sort Options</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">20</span>
+              <span class="stat-label">Max Pages</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="preset-bar" aria-label="Quick grocery search presets">
+          <span class="preset-label">Try preset:</span>
+          <div id="presetChips" class="preset-chips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Extractor Form Card -->
+    <section class="container section-block" id="extractor" aria-labelledby="paramsHeading">
+      <div class="card extractor-card">
+        <div class="card-header">
+          <div>
+            <h2 id="paramsHeading" class="card-title">Fresh Parameters</h2>
+            <p class="card-subtitle">Amazon Fresh Input • Live ZIP/postal code validation per domain</p>
+          </div>
+          <div class="header-mode-note">
+            <span class="sim-badge" title="Runs locally in-browser with sample Fresh catalog data">
+              <span class="sim-dot" aria-hidden="true"></span>
+              Local Demo Mode
+            </span>
+          </div>
+        </div>
+
+        <form id="extractorForm" novalidate>
+          <div class="form-grid">
+            <!-- Search Query -->
+            <div class="field-group">
+              <label for="queryInput" class="field-label">
+                Search Query / Keyword <span class="req">*</span>
+              </label>
+              <div class="input-wrap">
+                <input id="queryInput" name="query" type="text" autocomplete="off" maxlength="120"
+                  placeholder="e.g. milk, organic eggs, fresh vegetables..." value="milk">
+                <button type="button" id="clearQueryBtn" class="clear-btn" aria-label="Clear search query">×</button>
+              </div>
+              <p id="queryError" class="field-error hidden" role="alert"></p>
+            </div>
+
+            <!-- Domain Name Custom Dropdown -->
+            <div class="field-group">
+              <label id="domainLabel" class="field-label">
+                Domain Name <span class="req">*</span>
+              </label>
+              <div class="dropdown" id="domainDropdown">
+                <button type="button" id="domainTrigger" class="dropdown-trigger" aria-haspopup="listbox"
+                  aria-expanded="false" aria-labelledby="domainLabel domainTriggerValue">
+                  <span id="domainTriggerValue" class="dropdown-value"></span>
+                  <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+                <div id="domainMenu" class="dropdown-menu hidden" role="listbox" aria-labelledby="domainLabel"></div>
+              </div>
+              <p class="field-hint" id="domainHint">US store • Currency USD ($)</p>
+            </div>
+
+            <!-- Result Type Custom Dropdown -->
+            <div class="field-group">
+              <label id="typeLabel" class="field-label">
+                Result Type <span class="req">*</span>
+              </label>
+              <div class="dropdown" id="typeDropdown">
+                <button type="button" id="typeTrigger" class="dropdown-trigger" aria-haspopup="listbox"
+                  aria-expanded="false" aria-labelledby="typeLabel typeTriggerValue">
+                  <span id="typeTriggerValue" class="dropdown-value"></span>
+                  <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+                <div id="typeMenu" class="dropdown-menu hidden" role="listbox" aria-labelledby="typeLabel"></div>
+              </div>
+              <p class="field-hint" id="typeHint">Returns groceries, ads, filters, pagination &amp; spell check.</p>
+            </div>
+
+            <!-- Delivery Zipcode -->
+            <div class="field-group">
+              <div class="label-row">
+                <label for="zipInput" class="field-label">
+                  Delivery Zipcode <span class="req">*</span>
+                </label>
+                <button type="button" id="sampleZipBtn" class="text-link-btn">Use sample</button>
+              </div>
+              <div class="input-wrap">
+                <input id="zipInput" name="delivery_zip" type="text" autocomplete="off" maxlength="16"
+                  placeholder="e.g. 10001" value="10001">
+                <button type="button" id="clearZipBtn" class="clear-btn" aria-label="Clear delivery zipcode">×</button>
+              </div>
+              <p id="zipError" class="field-error hidden" role="alert"></p>
+              <p id="zipHint" class="field-hint">5-digit US ZIP code (e.g. 10001 or 10001-1234).</p>
+            </div>
+          </div>
+
+          <!-- Conditional Row: Sorting / Pagination -->
+          <div id="conditionalRow" class="conditional-row hidden">
+            <div id="sortFieldWrap" class="field-group conditional-field hidden">
+              <label id="sortLabel" class="field-label">
+                Sort By <span class="opt">(Optional)</span>
+              </label>
+              <div class="dropdown" id="sortDropdown">
+                <button type="button" id="sortTrigger" class="dropdown-trigger" aria-haspopup="listbox"
+                  aria-expanded="false" aria-labelledby="sortLabel sortTriggerValue">
+                  <span id="sortTriggerValue" class="dropdown-value"></span>
+                  <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6"></path>
+                  </svg>
+                </button>
+                <div id="sortMenu" class="dropdown-menu hidden" role="listbox" aria-labelledby="sortLabel"></div>
+              </div>
+              <p class="field-hint">Parameter used for sorting results. Defaults to <code class="mono">Featured</code>.</p>
+            </div>
+
+            <div id="pageFieldWrap" class="field-group conditional-field hidden">
+              <label for="pageInput" class="field-label">
+                Page Number <span class="req">*</span> <span class="opt">(Default 1, max 20)</span>
+              </label>
+              <div class="input-wrap">
+                <input id="pageInput" name="page" type="number" min="1" max="20" step="1" inputmode="numeric"
+                  placeholder="e.g. 1 (default, max 20)" value="1">
+                <button type="button" id="clearPageBtn" class="clear-btn" aria-label="Clear page number">×</button>
+              </div>
+              <p id="pageError" class="field-error hidden" role="alert"></p>
+              <p id="pageHint" class="field-hint">Defines the page number (1 is first page, max 20).</p>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <div class="live-payload-preview">
+              <span class="payload-label">Payload</span>
+              <code id="inlinePayloadPreview" class="mono payload-code"></code>
+            </div>
+            <div class="form-buttons">
+              <button type="button" id="resetBtn" class="btn btn-secondary">Reset</button>
+              <button type="submit" id="runBtn" class="btn btn-primary">
+                <span id="runSpinner" class="spinner hidden" aria-hidden="true"></span>
+                <svg id="runIcon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"></polygon>
+                </svg>
+                <span id="runBtnLabel">Run Extractor</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Results Workspace -->
+    <section class="container section-block" id="results" aria-labelledby="resultsHeading">
+      <div class="card results-card">
+        <div class="results-toolbar">
+          <div class="results-heading-wrap">
+            <h2 id="resultsHeading" class="card-title">Extraction Output</h2>
+            <span id="statusBadge" class="status-pill status-idle">Ready</span>
+          </div>
+
+          <div class="view-tabs" role="tablist" aria-label="Output view modes">
+            <button type="button" role="tab" class="tab-btn active" data-view="cards" aria-selected="true">Cards</button>
+            <button type="button" role="tab" class="tab-btn" data-view="table" aria-selected="false">Table</button>
+            <button type="button" role="tab" class="tab-btn" data-view="filters" aria-selected="false">Filters</button>
+            <button type="button" role="tab" class="tab-btn" data-view="json" aria-selected="false">JSON</button>
+            <button type="button" role="tab" class="tab-btn" data-view="request" aria-selected="false">Request</button>
+          </div>
+
+          <div class="export-actions">
+            <button type="button" id="copyJsonBtn" class="btn btn-ghost btn-sm">Copy JSON</button>
+            <button type="button" id="downloadJsonBtn" class="btn btn-ghost btn-sm">Download JSON</button>
+            <button type="button" id="downloadCsvBtn" class="btn btn-ghost btn-sm">Export CSV</button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <div id="kpiStrip" class="kpi-strip"></div>
+
+        <!-- Spell Check Banner -->
+        <div id="spellCheckBanner" class="spell-banner hidden" role="status"></div>
+
+        <!-- Active Filter & Sort Bar for Results -->
+        <div id="resultsFilterBar" class="results-filter-bar hidden">
+          <div class="filter-search-wrap">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input id="resultSearchInput" type="text" placeholder="Filter extracted groceries by title, brand, ASIN..."
+              autocomplete="off">
+          </div>
+
+          <div class="filter-pills">
+            <button type="button" class="mini-filter active" data-flag="all">All</button>
+            <button type="button" class="mini-filter" data-flag="organic">Organic</button>
+            <button type="button" class="mini-filter" data-flag="prime">Prime</button>
+            <button type="button" class="mini-filter" data-flag="deal">Deals</button>
+            <button type="button" class="mini-filter" data-flag="sponsored">Sponsored</button>
+          </div>
+
+          <select id="clientSortSelect" class="mini-select" aria-label="Sort displayed results">
+            <option value="position">Order: Extracted</option>
+            <option value="price-asc">Price: Low to High</option>
+            <option value="price-desc">Price: High to Low</option>
+            <option value="rating-desc">Highest Rated</option>
+            <option value="reviews-desc">Most Reviewed</option>
+          </select>
+        </div>
+
+        <!-- Output Panels -->
+        <div class="results-body">
+          <div id="viewCards" class="view-panel">
+            <div id="productGrid" class="product-grid"></div>
+          </div>
+
+          <div id="viewTable" class="view-panel hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>ASIN</th>
+                    <th>Product</th>
+                    <th>Brand</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>MRP</th>
+                    <th>Unit Price</th>
+                    <th>Rating</th>
+                    <th>Reviews</th>
+                    <th>Badges</th>
+                    <th>Delivery</th>
+                  </tr>
+                </thead>
+                <tbody id="productTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="viewFilters" class="view-panel hidden">
+            <div id="facetsContainer" class="facets-layout"></div>
+          </div>
+
+          <div id="viewJson" class="view-panel hidden">
+            <div class="code-frame">
+              <div class="code-frame-head">
+                <span class="mono">response.json</span>
+                <span id="jsonSizeBadge" class="code-meta"></span>
+              </div>
+              <pre id="jsonOutput" class="code-block mono" tabindex="0"></pre>
+            </div>
+          </div>
+
+          <div id="viewRequest" class="view-panel hidden">
+            <div class="code-frame">
+              <div class="code-frame-head">
+                <span class="mono">POST https://gcrawlai.com/gc/api/v1/amazon-fresh</span>
+                <span class="code-meta">application/json</span>
+              </div>
+              <pre id="requestOutput" class="code-block mono" tabindex="0"></pre>
+            </div>
+          </div>
+
+          <div id="emptyState" class="empty-state hidden">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+            </div>
+            <h3>No items match your active filter</h3>
+            <p>Clear the local filter search or badge selector to inspect all extracted groceries.</p>
+            <button type="button" id="clearResultFiltersBtn" class="btn btn-secondary btn-sm">Clear Result Filters</button>
+          </div>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div id="paginationBar" class="pagination-bar hidden"></div>
+      </div>
+    </section>
+
+    <!-- API Schema Documentation -->
+    <section class="container section-block" id="api-docs" aria-labelledby="docsHeading">
+      <div class="card docs-card">
+        <div class="card-header">
+          <div>
+            <h2 id="docsHeading" class="card-title">Request Schema &amp; Regional Rules</h2>
+            <p class="card-subtitle">Mirrors GcrawlAI's <code class="mono">/api/v1/amazon-fresh</code> contract</p>
+          </div>
+          <span class="endpoint-chip">
+            <span class="method-badge">POST</span>
+            <span class="mono">https://gcrawlai.com/gc/api/v1/amazon-fresh</span>
+          </span>
+        </div>
+
+        <div class="docs-grid">
+          <div class="params-list">
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">query</code>
+                <span class="type-tag">string</span>
+                <span class="req-tag">Required</span>
+              </div>
+              <p class="param-desc">Grocery or daily essential search keyword (e.g. <code class="mono">"milk"</code>).</p>
+            </div>
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">domain</code>
+                <span class="type-tag">string</span>
+                <span class="opt-tag">Default: amazon.com</span>
+              </div>
+              <p class="param-desc">Supported stores: <code class="mono">amazon.com</code>, <code class="mono">amazon.co.uk</code>, <code class="mono">amazon.co.jp</code>, <code class="mono">amazon.it</code>, <code class="mono">amazon.es</code>.</p>
+            </div>
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">type</code>
+                <span class="type-tag">string</span>
+                <span class="opt-tag">Default: all</span>
+              </div>
+              <p class="param-desc">Result type filter: <code class="mono">all</code>, <code class="mono">filtering</code>, <code class="mono">pagination</code>, <code class="mono">sorting</code>, or <code class="mono">spell_check</code>.</p>
+            </div>
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">delivery_zip</code>
+                <span class="type-tag">string</span>
+                <span class="req-tag">Required</span>
+              </div>
+              <p class="param-desc">Validated delivery ZIP / postal code for the selected regional Amazon Fresh store.</p>
+            </div>
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">sort</code>
+                <span class="type-tag">string</span>
+                <span class="opt-tag">When type="sorting"</span>
+              </div>
+              <p class="param-desc">One of <code class="mono">relevanceblender</code>, <code class="mono">price-asc-rank</code>, <code class="mono">price-desc-rank</code>, <code class="mono">review-rank</code>, <code class="mono">date-desc-rank</code>, <code class="mono">exact-aware-popularity-rank</code>.</p>
+            </div>
+            <div class="param-row">
+              <div class="param-meta">
+                <code class="mono param-name">page</code>
+                <span class="type-tag">integer</span>
+                <span class="req-tag">When type="pagination"</span>
+              </div>
+              <p class="param-desc">Whole number from <code class="mono">1</code> to <code class="mono">20</code> representing the Amazon Fresh search page.</p>
+            </div>
+          </div>
+
+          <div class="zip-matrix-wrap">
+            <h3 class="sub-heading">Supported Delivery ZIP Formats</h3>
+            <table class="mini-table">
+              <thead>
+                <tr>
+                  <th>Store</th>
+                  <th>Currency</th>
+                  <th>Format</th>
+                  <th>Example</th>
+                </tr>
+              </thead>
+              <tbody id="zipMatrixBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Code Snippets -->
+    <section class="container section-block" id="code-snippets" aria-labelledby="codeHeading">
+      <div class="card code-card">
+        <div class="results-toolbar">
+          <div>
+            <h2 id="codeHeading" class="card-title">Live Integration Snippets</h2>
+            <p class="card-subtitle">Automatically synced with your current extractor parameters</p>
+          </div>
+
+          <div class="view-tabs" role="tablist" aria-label="Snippet language">
+            <button type="button" role="tab" class="tab-btn active" data-lang="curl" aria-selected="true">cURL</button>
+            <button type="button" role="tab" class="tab-btn" data-lang="python" aria-selected="false">Python</button>
+            <button type="button" role="tab" class="tab-btn" data-lang="javascript" aria-selected="false">JavaScript</button>
+            <button type="button" role="tab" class="tab-btn" data-lang="node" aria-selected="false">Node.js</button>
+          </div>
+
+          <button type="button" id="copySnippetBtn" class="btn btn-secondary btn-sm">Copy Snippet</button>
+        </div>
+
+        <div class="code-frame">
+          <div class="code-frame-head">
+            <span id="snippetFilename" class="mono">amazon_fresh.sh</span>
+            <span class="code-meta">Use a server-side proxy / BFF to protect X-API-Key</span>
+          </div>
+          <pre id="snippetOutput" class="code-block mono" tabindex="0"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span><strong>GcrawlAI</strong> • Amazon Fresh Groceries Extractor Standalone Web View</span>
+      <span>Local Demo Simulation — Replace with server-side BFF call to <code class="mono">/api/v1/amazon-fresh</code> for live extraction.</span>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+
+</html>
