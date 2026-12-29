@@ -1,4 +1,6 @@
-# Amazon Fresh Groceries Extractor
+# amazon-fresh-grocery-scraper
+
+Collect Amazon Fresh product data, from prices to stock status, with the open-source **GcrawlAI** API and save it as clean JSON or CSV for price tracking and market research.
 
 A standalone, zero-dependency web application based on the **GcrawlAI Amazon Fresh Extractor** (`POST /api/v1/amazon-fresh`) flow and UI.
 
