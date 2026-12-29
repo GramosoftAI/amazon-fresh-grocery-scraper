@@ -2,9 +2,10 @@ import type { DomainMeta, ResultTypeMeta, SortOptionMeta } from "../types/fresh"
 
 export const DEFAULT_API_ENDPOINT =
   (import.meta.env.VITE_AMAZON_FRESH_API_URL || "").trim() ||
-  "https://gcrawlai.com/gc/api/v1/amazon-fresh";
+  (import.meta.env.DEV
+    ? "/gc/api/v1/amazon-fresh"
+    : "https://gcrawlai.com/gc/api/v1/amazon-fresh");
 
-export const DEV_PROXY_ENDPOINT = "/gc/api/v1/amazon-fresh";
 export const MAX_PAGE = 20;
 
 export const DOMAINS: DomainMeta[] = [

@@ -168,7 +168,7 @@ function normalizeSpellCheck(raw: Record<string, unknown>, query: string): Fresh
 
 export async function runLiveAmazonFreshExtraction(params: {
   endpoint: string;
-  apiKey: string;
+  apiKey?: string;
   payload: AmazonFreshRequestPayload;
   signal?: AbortSignal;
 }): Promise<NormalizedFreshResponse> {
@@ -177,13 +177,18 @@ export async function runLiveAmazonFreshExtraction(params: {
     throw new Error(endpointCheck.message || "Invalid API endpoint URL.");
   }
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const trimmedKey = (params.apiKey || "").trim();
+  if (trimmedKey) {
+    headers["X-API-Key"] = trimmedKey;
+  }
+
   const startedAt = performance.now();
   const res = await fetch(params.endpoint.trim(), {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-API-Key": params.apiKey.trim(),
-    },
+    headers,
     body: JSON.stringify(params.payload),
     signal: params.signal,
     cache: "no-store",

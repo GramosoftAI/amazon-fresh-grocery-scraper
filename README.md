@@ -2,25 +2,24 @@
 
 Collect Amazon Fresh product data, from prices to stock status, with the open-source **GcrawlAI** API and save it as clean JSON or CSV for price tracking and market research.
 
-A focused **React + TypeScript + Vite** web app styled with the **GcrawlAI** design system (`Inter`, `#064a91`, `#f9fafb`, clean light-mode UI) — **no static mock data, no navbar header**.
+A focused **React + TypeScript + Vite** web app styled with the **GcrawlAI** design system (`Inter`, `#064a91`, `#f9fafb`, clean light-mode UI):
+
+1. **Top Split Section**: headline + description on the left, clean Amazon Fresh hero illustration on the right
+2. **Input Fields Section**: Search Query, Domain Name (5 regional stores), Result Type, Delivery Zipcode (live validation), conditional Sort By / Page Number, Reset & Run Extractor
+3. **Output Section**: GcrawlAI skeleton loader, Cards / Table / Filters / JSON / Request views, Copy JSON, JSON download, and formula-safe CSV export
 
 ---
 
-## Features
+## Configuration
 
-- **Manual API Key Flow (Memory Only)**
-  - Paste your GcrawlAI `X-API-Key` directly in the workspace (`type="password"`, Show/Hide toggle, masked status pill `gc-••••••1234`, Clear button)
-  - Strictly held in React memory — never saved to `localStorage`, `sessionStorage`, cookies, or logs
-  - Built-in optional **Vite Dev Proxy** (`/gc/api/v1/amazon-fresh`) for local testing if direct browser requests hit CORS
-- **Live Amazon Fresh Extraction (`POST /api/v1/amazon-fresh`)**
-  - 5 regional stores (`amazon.com`, `amazon.co.uk`, `amazon.co.jp`, `amazon.it`, `amazon.es`)
-  - Domain-specific delivery ZIP/postal code validation
-  - 5 result types (`all`, `filtering`, `pagination`, `sorting`, `spell_check`), 6 sort modes, pages `1–20`
-  - GcrawlAI skeleton shimmer loading state
-- **Output Views & Exports**
-  - **Cards** (real product images, ASIN copy, badges, pricing, ratings, Amazon link)
-  - **Table**, **Filters** (live API facets), **JSON** (syntax-highlighted raw response), and **Request** (with Copy cURL)
-  - Copy JSON, Download JSON, Export CSV (formula-injection safe)
+Copy `.env.example` to `.env` and configure your endpoint and API key (never commit `.env`):
+
+```env
+VITE_AMAZON_FRESH_API_URL=/gc/api/v1/amazon-fresh
+VITE_GCRAWL_API_KEY=your_api_key_here
+```
+
+> **Production Security Note:** For public multi-user deployments, omit `VITE_GCRAWL_API_KEY` from the browser bundle and proxy `/gc/api/v1/amazon-fresh` through an authenticated server-side Backend-for-Frontend (BFF) that attaches `X-API-Key` from server secrets.
 
 ---
 
@@ -40,12 +39,6 @@ npm run typecheck
 npm run build
 npm run preview
 ```
-
-## Security Notes
-
-- Production CSP stays strict (`style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://gcrawlai.com`).
-- Development uses a dynamic per-server CSP nonce plugin in `vite.config.ts` so Vite HMR works with zero `'unsafe-inline'`.
-- For public multi-user deployments, proxy requests through a server-side Backend-for-Frontend (BFF) so API keys never leave your server.
 
 ## License
 

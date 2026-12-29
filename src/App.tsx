@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import heroIllustration from "./assets/amazon-fresh-hero.svg";
 import CustomDropdown, { type DropdownOption } from "./components/CustomDropdown";
 import JsonViewer from "./components/JsonViewer";
 import {
   DEFAULT_API_ENDPOINT,
-  DEV_PROXY_ENDPOINT,
   DOMAINS,
   MAX_PAGE,
   RESULT_TYPES,
@@ -26,8 +26,6 @@ import type {
 import { buildCsv, copyToClipboard, downloadFile, sanitizeFilenameSegment } from "./utils/export";
 import {
   isSafeHttpUrl,
-  maskApiKey,
-  validateApiKey,
   validateEndpointUrl,
   validatePage,
   validateQuery,
@@ -55,13 +53,11 @@ const SORT_DROPDOWN_OPTIONS: DropdownOption[] = SORT_OPTIONS.map((s) => ({
   subtitle: s.desc,
 }));
 
-export default function App() {
-  // Manual API key state (kept strictly in React memory — never localStorage/sessionStorage)
-  const [apiKey, setApiKey] = useState("");
-  const [showKey, setShowKey] = useState(false);
-  const [endpoint, setEndpoint] = useState(DEFAULT_API_ENDPOINT);
-  const [showEndpointDrawer, setShowEndpointDrawer] = useState(false);
+// TODO(security): For public production deployments, proxy /gc/api/v1/amazon-fresh
+// through a server-side Backend-for-Frontend (BFF) so API keys never ship to the browser.
+const CONFIGURED_API_KEY = (import.meta.env.VITE_GCRAWL_API_KEY || "").trim();
 
+export default function App() {
   // Amazon Fresh extractor parameters
   const [query, setQuery] = useState("");
   const [domain, setDomain] = useState<AmazonFreshDomain>("amazon.com");
@@ -74,7 +70,6 @@ export default function App() {
   // Extraction state
   const [isRunning, setIsRunning] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
-  const [isCorsError, setIsCorsError] = useState(false);
   const [response, setResponse] = useState<NormalizedFreshResponse | null>(null);
   const [activeView, setActiveView] = useState<OutputView>("cards");
   const [statusLabel, setStatusLabel] = useState("Idle");
@@ -109,8 +104,6 @@ export default function App() {
   const domainMeta = useMemo(() => getDomainMeta(domain), [domain]);
   const typeMeta = useMemo(() => getTypeMeta(resultType), [resultType]);
 
-  const keyCheck = useMemo(() => validateApiKey(apiKey), [apiKey]);
-  const endpointCheck = useMemo(() => validateEndpointUrl(endpoint), [endpoint]);
   const queryCheck = useMemo(() => validateQuery(query), [query]);
   const zipCheck = useMemo(() => validateZip(deliveryZip, domain), [deliveryZip, domain]);
   const pageCheck = useMemo(
@@ -131,23 +124,20 @@ export default function App() {
   }, [query, domain, resultType, deliveryZip, sort, pageInput]);
 
   const curlSnippet = useMemo(() => {
-    const targetUrl = endpoint.trim() || DEFAULT_API_ENDPOINT;
     const compact = JSON.stringify(payload);
     return [
-      `curl -X POST "${targetUrl}" \\`,
+      `curl -X POST "https://gcrawlai.com/gc/api/v1/amazon-fresh" \\`,
       `  -H "X-API-Key: gc-YOUR_API_KEY" \\`,
       `  -H "Content-Type: application/json" \\`,
       `  -d '${compact.replace(/'/g, "'\\''")}'`,
     ].join("\n");
-  }, [endpoint, payload]);
+  }, [payload]);
 
   const executeExtraction = useCallback(
-    async (overridePayload?: AmazonFreshRequestPayload, overrideEndpoint?: string) => {
+    async (overridePayload?: AmazonFreshRequestPayload) => {
       const targetPayload = overridePayload || payload;
-      const targetEndpoint = (overrideEndpoint ?? endpoint).trim();
 
-      const kRes = validateApiKey(apiKey);
-      const eRes = validateEndpointUrl(targetEndpoint);
+      const eRes = validateEndpointUrl(DEFAULT_API_ENDPOINT);
       const qRes = validateQuery(targetPayload.query);
       const zRes = validateZip(targetPayload.delivery_zip, targetPayload.domain);
       const pRes =
@@ -155,16 +145,9 @@ export default function App() {
           ? validatePage(String(targetPayload.page ?? ""))
           : { valid: true };
 
-      if (!kRes.valid || !eRes.valid || !qRes.valid || !zRes.valid || !pRes.valid) {
+      if (!eRes.valid || !qRes.valid || !zRes.valid || !pRes.valid) {
         setShowErrors(true);
-        if (!eRes.valid) setShowEndpointDrawer(true);
-        notify(
-          !kRes.valid
-            ? "Enter your GcrawlAI X-API-Key to extract."
-            : "Please fix the highlighted input fields.",
-          "error"
-        );
-        if (!kRes.valid) document.getElementById("apiKeyInput")?.focus();
+        notify("Please fix the highlighted input fields.", "error");
         return;
       }
 
@@ -174,14 +157,13 @@ export default function App() {
 
       setIsRunning(true);
       setApiError(null);
-      setIsCorsError(false);
       setStatusLabel("Extracting...");
       setStatusTone("running");
 
       try {
         const liveRes = await runLiveAmazonFreshExtraction({
-          endpoint: targetEndpoint,
-          apiKey,
+          endpoint: DEFAULT_API_ENDPOINT,
+          apiKey: CONFIGURED_API_KEY,
           payload: targetPayload,
           signal: controller.signal,
         });
@@ -194,24 +176,23 @@ export default function App() {
         notify(`Extracted ${liveRes.items.length} items from ${liveRes.domain}.`, "success");
       } catch (err) {
         if (controller.signal.aborted) return;
-        const networkBlocked = err instanceof Error && err.name === "TypeError";
-        const message = networkBlocked
-          ? "Network or CORS error calling the endpoint directly from the browser. Use the Vite Dev Proxy (/gc/api/v1/amazon-fresh) for local testing or route through a server-side BFF."
-          : err instanceof Error
-            ? err.message
+        const message =
+          err instanceof Error
+            ? err.name === "TypeError"
+              ? "Unable to reach the Amazon Fresh endpoint. Check your network connection, CORS settings, or server proxy configuration."
+              : err.message
             : "Extraction failed.";
         setApiError(message);
-        setIsCorsError(networkBlocked);
         setStatusLabel("Error");
         setStatusTone("error");
-        notify("Extraction failed. Check the error banner.", "error");
+        notify("Extraction failed.", "error");
       } finally {
         if (!controller.signal.aborted) {
           setIsRunning(false);
         }
       }
     },
-    [apiKey, endpoint, payload, notify]
+    [payload, notify]
   );
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -229,7 +210,6 @@ export default function App() {
     setPageInput("1");
     setShowErrors(false);
     setApiError(null);
-    setIsCorsError(false);
     setResponse(null);
     setClientFilterText("");
     setClientFlag("all");
@@ -328,140 +308,46 @@ export default function App() {
 
   return (
     <main className="workspace">
-      {/* Compact Title Row (no navbar header) */}
-      <div className="title-row">
-        <div className="title-left">
-          <div className="title-badge-line">
-            <span className="gcrawl-pill">GcrawlAI • Amazon Fresh</span>
+      {/* Section 1: Top Split Hero (Left: Headline + Description | Right: Image) */}
+      <section className="hero-split" aria-labelledby="heroTitle">
+        <div className="hero-left">
+          <div className="hero-badge-row">
+            <span className="gcrawl-pill">
+              <span className="pill-dot" aria-hidden="true" />
+              Amazon Fresh Extractor
+            </span>
             <span className="endpoint-pill mono">POST /api/v1/amazon-fresh</span>
           </div>
-          <h1 className="page-title">Extract Amazon Fresh Groceries</h1>
-          <p className="page-subtitle">
-            Search live grocery listings by keyword, domain, result type, and delivery ZIP code.
+
+          <h1 id="heroTitle" className="hero-title">
+            Extract Amazon Fresh Groceries
+          </h1>
+
+          <p className="hero-description">
+            Search Amazon Fresh across regional stores by keyword, domain, result type, and delivery ZIP code to extract live grocery titles, prices, sponsored items, filters, and ratings in clean JSON or CSV.
           </p>
         </div>
 
-        <div className={`key-status-pill${keyCheck.valid ? " ready" : ""}`}>
-          <span className="key-status-dot" aria-hidden="true" />
-          <span>{keyCheck.valid ? `Key Ready • ${maskApiKey(apiKey)}` : "API Key Required"}</span>
+        <div className="hero-right">
+          <img
+            src={heroIllustration}
+            alt="Amazon Fresh grocery listings flowing into structured JSON and table output"
+            className="hero-image"
+          />
         </div>
-      </div>
+      </section>
 
-      {/* Unified Extractor Controls Card */}
-      <section className="card controls-card" aria-label="Amazon Fresh extractor controls">
-        {/* Integrated Manual API Key Strip */}
-        <div className="api-strip">
-          <div className="api-strip-row">
-            <label htmlFor="apiKeyInput" className="api-strip-label">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="7.5" cy="15.5" r="4.5" />
-                <path d="m21 2-9.6 9.6" />
-                <path d="m15.5 7.5 3 3L22 7l-3-3" />
-              </svg>
-              <span>X-API-Key</span>
-            </label>
-
-            <div className="api-key-input-wrap">
-              <input
-                id="apiKeyInput"
-                type={showKey ? "text" : "password"}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Paste your GcrawlAI API key (gc-...)"
-                value={apiKey}
-                className={showErrors && !keyCheck.valid ? "invalid" : undefined}
-                onChange={(e) => setApiKey(e.target.value)}
-              />
-              <button
-                type="button"
-                className="eye-btn"
-                aria-label={showKey ? "Hide API key" : "Show API key"}
-                onClick={() => setShowKey((prev) => !prev)}
-              >
-                {showKey ? "Hide" : "Show"}
-              </button>
-            </div>
-
-            <div className="api-strip-actions">
-              {apiKey && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setApiKey("");
-                    setShowKey(false);
-                    notify("API key cleared from memory.", "info");
-                  }}
-                >
-                  Clear
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                aria-expanded={showEndpointDrawer}
-                onClick={() => setShowEndpointDrawer((prev) => !prev)}
-              >
-                {showEndpointDrawer ? "Hide Endpoint" : "Endpoint"}
-              </button>
-            </div>
-
-            <span className="api-memory-note">Memory-only — cleared on refresh</span>
-          </div>
-
-          {showErrors && !keyCheck.valid && (
-            <p className="field-error" role="alert">
-              {keyCheck.message}
+      {/* Section 2: Input Fields Card */}
+      <section className="card controls-card" aria-label="Amazon Fresh input fields">
+        <div className="card-head">
+          <div>
+            <h2 className="section-title">Fresh Parameters</h2>
+            <p className="section-subtitle">
+              Configure grocery keyword, Amazon Fresh store, result type, and delivery ZIP code.
             </p>
-          )}
-
-          {showEndpointDrawer && (
-            <div className="endpoint-drawer">
-              <div className="endpoint-drawer-head">
-                <label htmlFor="endpointInput" className="field-label">
-                  API Endpoint URL (HTTPS or same-origin proxy path)
-                </label>
-                <div className="endpoint-quick-links">
-                  <button
-                    type="button"
-                    className="text-link-btn"
-                    onClick={() => setEndpoint(DEFAULT_API_ENDPOINT)}
-                  >
-                    Direct API
-                  </button>
-                  <button
-                    type="button"
-                    className="text-link-btn"
-                    onClick={() => setEndpoint(DEV_PROXY_ENDPOINT)}
-                  >
-                    Vite Dev Proxy ({DEV_PROXY_ENDPOINT})
-                  </button>
-                </div>
-              </div>
-              <input
-                id="endpointInput"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                className={`endpoint-input${showErrors && !endpointCheck.valid ? " invalid" : ""}`}
-                value={endpoint}
-                onChange={(e) => setEndpoint(e.target.value)}
-                placeholder={DEFAULT_API_ENDPOINT}
-              />
-              {showErrors && !endpointCheck.valid ? (
-                <p className="field-error" role="alert">
-                  {endpointCheck.message}
-                </p>
-              ) : (
-                <p className="field-hint">
-                  Use <strong>Vite Dev Proxy</strong> if direct browser requests hit CORS locally.
-                </p>
-              )}
-            </div>
-          )}
+          </div>
         </div>
 
-        {/* Extractor Parameters Form */}
         <form className="extractor-form" onSubmit={handleSubmit} noValidate>
           <div className="form-grid">
             <div className="field-group">
@@ -671,7 +557,7 @@ export default function App() {
         </form>
       </section>
 
-      {/* Results Workspace Card */}
+      {/* Section 3: Output Card */}
       <section className="card results-card" aria-label="Extraction output">
         <div className="results-toolbar">
           <div className="results-heading-wrap">
@@ -712,24 +598,9 @@ export default function App() {
             <span>
               <strong>Request Error:</strong> {apiError}
             </span>
-            <div className="error-actions">
-              {isCorsError && endpoint !== DEV_PROXY_ENDPOINT && (
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => {
-                    setEndpoint(DEV_PROXY_ENDPOINT);
-                    setShowEndpointDrawer(true);
-                    void executeExtraction(undefined, DEV_PROXY_ENDPOINT);
-                  }}
-                >
-                  Use Dev Proxy &amp; Retry
-                </button>
-              )}
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setApiError(null)}>
-                Dismiss
-              </button>
-            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setApiError(null)}>
+              Dismiss
+            </button>
           </div>
         )}
 
@@ -846,22 +717,17 @@ export default function App() {
           {!isRunning && activeView === "request" && (
             <div className="code-frame">
               <div className="code-frame-head">
-                <span className="mono">POST {endpoint}</span>
-                <div className="error-actions">
-                  <span className="code-meta">
-                    X-API-Key: {apiKey ? maskApiKey(apiKey) : "gc-YOUR_API_KEY"}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={async () => {
-                      const ok = await copyToClipboard(curlSnippet);
-                      notify(ok ? "Copied cURL command (with placeholder key)." : "Copy failed.", ok ? "success" : "error");
-                    }}
-                  >
-                    Copy cURL
-                  </button>
-                </div>
+                <span className="mono">POST {DEFAULT_API_ENDPOINT}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={async () => {
+                    const ok = await copyToClipboard(curlSnippet);
+                    notify(ok ? "Copied cURL command." : "Copy failed.", ok ? "success" : "error");
+                  }}
+                >
+                  Copy cURL
+                </button>
               </div>
               <JsonViewer data={payload} />
             </div>
@@ -877,7 +743,7 @@ export default function App() {
               </div>
               <h3>Ready to extract Amazon Fresh data</h3>
               <p>
-                Enter your GcrawlAI <code className="mono">X-API-Key</code>, search keyword, and valid regional delivery ZIP code above, then click <strong>Run Extractor</strong>.
+                Enter your search keyword, regional store, and delivery ZIP code above, then click <strong>Run Extractor</strong>.
               </p>
             </div>
           )}
