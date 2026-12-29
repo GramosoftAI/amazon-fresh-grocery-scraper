@@ -20,11 +20,7 @@ export type AmazonFreshSort =
   | "date-desc-rank"
   | "exact-aware-popularity-rank";
 
-export type OutputView = "cards" | "table" | "filters" | "json" | "request";
-
-export type FlagFilter = "all" | "organic" | "prime" | "deal" | "sponsored";
-
-export type ClientSort = "position" | "price-asc" | "price-desc" | "rating-desc" | "reviews-desc";
+export type OutputView = "cards" | "table" | "json" | "request";
 
 export interface DomainMeta {
   domain: AmazonFreshDomain;

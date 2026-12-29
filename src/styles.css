@@ -88,10 +88,10 @@ body {
   align-items: center;
   gap: 32px;
   padding: 28px 32px;
-  background: var(--bg-card);
+  /* background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-sm); */
 }
 
 .hero-left {
@@ -1353,6 +1353,25 @@ body {
   cursor: not-allowed;
 }
 
+.page-ellipsis {
+  padding: 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+}
+
+.api-page-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  border: 1px solid var(--pill-border);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 /* Toasts */
 .toast-container {
   position: fixed;
@@ -1399,7 +1418,15 @@ body {
   .hero-split {
     grid-template-columns: 1fr;
     padding: 22px 20px;
-    gap: 22px;
+    gap: 20px;
+  }
+
+  .hero-right {
+    order: 1;
+  }
+
+  .hero-left {
+    order: 2;
   }
 
   .hero-image {

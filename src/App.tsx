@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import heroIllustration from "./assets/amazon-fresh-hero.svg";
+import heroIllustration from "./assets/amazon-fresh-hero.png";
 import CustomDropdown, { type DropdownOption } from "./components/CustomDropdown";
 import JsonViewer from "./components/JsonViewer";
 import {
@@ -17,8 +17,6 @@ import type {
   AmazonFreshRequestPayload,
   AmazonFreshResultType,
   AmazonFreshSort,
-  ClientSort,
-  FlagFilter,
   NormalizedFreshResponse,
   OutputView,
   ToastItem,
@@ -31,6 +29,8 @@ import {
   validateQuery,
   validateZip,
 } from "./utils/validation";
+
+const RESULTS_PER_PAGE = 10;
 
 const DOMAIN_OPTIONS: DropdownOption[] = DOMAINS.map((d) => ({
   value: d.domain,
@@ -53,6 +53,21 @@ const SORT_DROPDOWN_OPTIONS: DropdownOption[] = SORT_OPTIONS.map((s) => ({
   subtitle: s.desc,
 }));
 
+function buildPageNumbers(current: number, total: number): (number | "ellipsis")[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, idx) => idx + 1);
+  }
+  const pages: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+
+  if (start > 2) pages.push("ellipsis");
+  for (let i = start; i <= end; i += 1) pages.push(i);
+  if (end < total - 1) pages.push("ellipsis");
+  pages.push(total);
+  return pages;
+}
+
 export default function App() {
   // Amazon Fresh extractor parameters
   const [query, setQuery] = useState("");
@@ -68,20 +83,15 @@ export default function App() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [response, setResponse] = useState<NormalizedFreshResponse | null>(null);
   const [activeView, setActiveView] = useState<OutputView>("cards");
+  const [currentPage, setCurrentPage] = useState(1);
   const [statusLabel, setStatusLabel] = useState("Idle");
   const [statusTone, setStatusTone] = useState<"idle" | "running" | "success" | "error">("idle");
-
-  // Client-side result filtering
-  const [clientFilterText, setClientFilterText] = useState("");
-  const [clientFlag, setClientFlag] = useState<FlagFilter>("all");
-  const [clientSort, setClientSort] = useState<ClientSort>("position");
-  const [clientCategory, setClientCategory] = useState("");
-  const [clientBrand, setClientBrand] = useState("");
 
   // Toast notifications
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastIdRef = useRef(1);
   const abortRef = useRef<AbortController | null>(null);
+  const outputRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     return () => {
@@ -164,8 +174,7 @@ export default function App() {
         });
         if (controller.signal.aborted) return;
         setResponse(liveRes);
-        setClientCategory("");
-        setClientBrand("");
+        setCurrentPage(1);
         setStatusLabel(`${liveRes.status_code} OK • ${liveRes.scraping_time}`);
         setStatusTone("success");
         notify(`Extracted ${liveRes.items.length} items from ${liveRes.domain}.`, "success");
@@ -206,45 +215,26 @@ export default function App() {
     setShowErrors(false);
     setApiError(null);
     setResponse(null);
-    setClientFilterText("");
-    setClientFlag("all");
-    setClientSort("position");
-    setClientCategory("");
-    setClientBrand("");
+    setCurrentPage(1);
     setStatusLabel("Idle");
     setStatusTone("idle");
   };
 
-  const filteredItems = useMemo(() => {
-    if (!response) return [];
-    let items = [...response.items];
-
-    const q = clientFilterText.trim().toLowerCase();
-    if (q) {
-      items = items.filter(
-        (r) =>
-          r.title.toLowerCase().includes(q) ||
-          r.brand.toLowerCase().includes(q) ||
-          r.category.toLowerCase().includes(q) ||
-          r.asin.toLowerCase().includes(q)
-      );
-    }
-
-    if (clientCategory) items = items.filter((r) => r.category === clientCategory);
-    if (clientBrand) items = items.filter((r) => r.brand === clientBrand);
-
-    if (clientFlag === "organic") items = items.filter((r) => r.is_organic_food);
-    else if (clientFlag === "prime") items = items.filter((r) => r.is_prime);
-    else if (clientFlag === "deal") items = items.filter((r) => r.limited_time_deal);
-    else if (clientFlag === "sponsored") items = items.filter((r) => r.sponsored);
-
-    if (clientSort === "price-asc") items.sort((a, b) => a.extracted_price - b.extracted_price);
-    else if (clientSort === "price-desc") items.sort((a, b) => b.extracted_price - a.extracted_price);
-    else if (clientSort === "rating-desc") items.sort((a, b) => b.stars - a.stars || b.total_reviews - a.total_reviews);
-    else if (clientSort === "reviews-desc") items.sort((a, b) => b.total_reviews - a.total_reviews);
-
-    return items;
-  }, [response, clientFilterText, clientCategory, clientBrand, clientFlag, clientSort]);
+  // Client-side pagination: 10 results per page by default
+  const allItems = response?.items ?? [];
+  const totalItems = allItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / RESULTS_PER_PAGE));
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safeCurrentPage - 1) * RESULTS_PER_PAGE;
+  const endIndex = Math.min(startIndex + RESULTS_PER_PAGE, totalItems);
+  const paginatedItems = useMemo(
+    () => allItems.slice(startIndex, startIndex + RESULTS_PER_PAGE),
+    [allItems, startIndex]
+  );
+  const pageNumbers = useMemo(
+    () => buildPageNumbers(safeCurrentPage, totalPages),
+    [safeCurrentPage, totalPages]
+  );
 
   const avgRating = useMemo(() => {
     if (!response || response.items.length === 0) return "—";
@@ -259,20 +249,11 @@ export default function App() {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }, [response]);
 
-  const showFilterBar = Boolean(response) && (activeView === "cards" || activeView === "table");
-  const showNoFilterMatch = showFilterBar && filteredItems.length === 0 && (response?.items.length ?? 0) > 0;
-
-  const handleGoToPage = (targetPage: number) => {
-    const safePage = Math.max(1, Math.min(MAX_PAGE, targetPage));
-    setResultType("pagination");
-    setPageInput(String(safePage));
-    void executeExtraction({
-      query: query.trim(),
-      domain,
-      type: "pagination",
-      delivery_zip: deliveryZip.trim(),
-      page: safePage,
-    });
+  const handleChangePage = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === safeCurrentPage) return;
+    setCurrentPage(clamped);
+    outputRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handleCopyJson = async () => {
@@ -295,15 +276,21 @@ export default function App() {
     if (!response) return;
     downloadFile(
       `amazon_fresh_${sanitizeFilenameSegment(query)}.csv`,
-      buildCsv(filteredItems),
+      buildCsv(response.items),
       "text/csv;charset=utf-8"
     );
-    notify(`Exported ${filteredItems.length} rows to CSV.`, "success");
+    notify(`Exported ${response.items.length} rows to CSV.`, "success");
   };
+
+  const showPaginationBar =
+    !isRunning &&
+    Boolean(response) &&
+    totalItems > 0 &&
+    (activeView === "cards" || activeView === "table");
 
   return (
     <main className="workspace">
-      {/* Section 1: Top Split Hero (Left: Headline + Description | Right: Image) */}
+      {/* Section 1: Top Split Hero (Mobile: Image Top, Content Bottom | Desktop: Left Content, Right Image) */}
       <section className="hero-split" aria-labelledby="heroTitle">
         <div className="hero-left">
           <div className="hero-badge-row">
@@ -319,7 +306,7 @@ export default function App() {
           </h1>
 
           <p className="hero-description">
-            Search Amazon Fresh across regional stores by keyword, domain, result type, and delivery ZIP code to extract live grocery titles, prices, sponsored items, filters, and ratings in clean JSON or CSV.
+            Search Amazon Fresh across regional stores by keyword, domain, result type, and delivery ZIP code to extract live grocery titles, prices, sponsored items, and ratings in clean JSON or CSV.
           </p>
         </div>
 
@@ -528,6 +515,11 @@ export default function App() {
           )}
 
           <div className="form-footer">
+            <div className="payload-preview">
+              <span className="payload-tag">BODY</span>
+              <code className="mono payload-text">{JSON.stringify(payload)}</code>
+            </div>
+
             <div className="form-buttons">
               <button type="button" className="btn btn-secondary" onClick={handleReset} disabled={isRunning}>
                 Reset
@@ -548,7 +540,7 @@ export default function App() {
       </section>
 
       {/* Section 3: Output Card */}
-      <section className="card results-card" aria-label="Extraction output">
+      <section ref={outputRef} className="card results-card" aria-label="Extraction output">
         <div className="results-toolbar">
           <div className="results-heading-wrap">
             <h2 className="section-title">Output</h2>
@@ -556,7 +548,7 @@ export default function App() {
           </div>
 
           <div className="view-tabs" role="tablist" aria-label="Output views">
-            {(["cards", "table", "filters", "json", "request"] as OutputView[]).map((view) => (
+            {(["cards", "table", "json", "request"] as OutputView[]).map((view) => (
               <button
                 key={view}
                 type="button"
@@ -645,50 +637,6 @@ export default function App() {
           </div>
         )}
 
-        {showFilterBar && !isRunning && (
-          <div className="results-filter-bar">
-            <div className="filter-search-wrap">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Filter by title, brand, ASIN..."
-                autoComplete="off"
-                value={clientFilterText}
-                onChange={(e) => setClientFilterText(e.target.value)}
-              />
-            </div>
-
-            <div className="filter-pills">
-              {(["all", "organic", "prime", "deal", "sponsored"] as FlagFilter[]).map((flag) => (
-                <button
-                  key={flag}
-                  type="button"
-                  className={`mini-filter${clientFlag === flag ? " active" : ""}`}
-                  onClick={() => setClientFlag(flag)}
-                >
-                  {flag === "deal" ? "Deals" : flag.charAt(0).toUpperCase() + flag.slice(1)}
-                </button>
-              ))}
-            </div>
-
-            <select
-              className="mini-select"
-              aria-label="Sort results"
-              value={clientSort}
-              onChange={(e) => setClientSort(e.target.value as ClientSort)}
-            >
-              <option value="position">Order: Extracted</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="rating-desc">Highest Rated</option>
-              <option value="reviews-desc">Most Reviewed</option>
-            </select>
-          </div>
-        )}
-
         <div className="results-body">
           {isRunning && (
             <div className="skeleton-grid" aria-label="Loading extraction results">
@@ -738,7 +686,7 @@ export default function App() {
             </div>
           )}
 
-          {!isRunning && response && activeView === "cards" && !showNoFilterMatch && (
+          {!isRunning && response && activeView === "cards" && (
             response.items.length === 0 ? (
               <div className="empty-state">
                 <h3>No product items in this response</h3>
@@ -746,10 +694,10 @@ export default function App() {
               </div>
             ) : (
               <div className="product-grid">
-                {filteredItems.map((item) => (
-                  <article key={`${item.asin}-${item.position}`} className="product-card">
+                {paginatedItems.map((item, idx) => (
+                  <article key={`${item.asin}-${startIndex + idx}`} className="product-card">
                     <div className="product-thumb">
-                      <span className="product-pos">#{item.position}</span>
+                      <span className="product-pos">#{startIndex + idx + 1}</span>
                       {item.sponsored && <span className="product-ad-tag">Sponsored</span>}
                       {item.image_url && isSafeHttpUrl(item.image_url) ? (
                         <img
@@ -823,142 +771,65 @@ export default function App() {
             )
           )}
 
-          {!isRunning && response && activeView === "table" && !showNoFilterMatch && (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>ASIN</th>
-                    <th>Product</th>
-                    <th>Brand</th>
-                    <th>Price</th>
-                    <th>MRP</th>
-                    <th>Unit Price</th>
-                    <th>Rating</th>
-                    <th>Reviews</th>
-                    <th>Badges</th>
-                    <th>Link</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map((item) => (
-                    <tr key={`${item.asin}-${item.position}`}>
-                      <td className="mono">{item.position}</td>
-                      <td className="mono">{item.asin}</td>
-                      <td className="table-title-cell">{item.title}</td>
-                      <td>{item.brand || "—"}</td>
-                      <td className="mono">{item.price}</td>
-                      <td className="mono">{item.mrp || "—"}</td>
-                      <td>{item.unit_price || "—"}</td>
-                      <td>{item.stars > 0 ? `★ ${item.stars.toFixed(1)}` : "—"}</td>
-                      <td className="mono">{item.total_reviews.toLocaleString("en-US")}</td>
-                      <td>
-                        <div className="badge-row">
-                          {item.sponsored && <span className="tiny-badge b-best">Ad</span>}
-                          {item.is_organic_food && <span className="tiny-badge b-organic">Organic</span>}
-                          {item.is_prime && <span className="tiny-badge b-prime">Prime</span>}
-                          {item.limited_time_deal && <span className="tiny-badge b-deal">Deal</span>}
-                        </div>
-                      </td>
-                      <td>
-                        {item.url && isSafeHttpUrl(item.url) ? (
-                          <a href={item.url} target="_blank" rel="noopener noreferrer" className="open-link">
-                            Open
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
+          {!isRunning && response && activeView === "table" && (
+            response.items.length === 0 ? (
+              <div className="empty-state">
+                <h3>No product items in this response</h3>
+                <p>Switch to the <strong>JSON</strong> tab to inspect the full server response payload.</p>
+              </div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>ASIN</th>
+                      <th>Product</th>
+                      <th>Brand</th>
+                      <th>Price</th>
+                      <th>MRP</th>
+                      <th>Unit Price</th>
+                      <th>Rating</th>
+                      <th>Reviews</th>
+                      <th>Badges</th>
+                      <th>Link</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {!isRunning && response && activeView === "filters" && (
-            <div className="facets-layout">
-              {!response.filtering ? (
-                <div className="empty-state">
-                  <h3>No facets returned for type=&quot;{response.type}&quot;</h3>
-                  <p>Run with Result Type &quot;all&quot; or &quot;filtering&quot; to inspect available facets.</p>
-                </div>
-              ) : (
-                <>
-                  <div className="facet-box">
-                    <h3 className="facet-title">Categories</h3>
-                    <div className="facet-list">
-                      {response.filtering.categories.map((c) => {
-                        const label = c.name || c.label || "Category";
-                        return (
-                          <button
-                            key={label}
-                            type="button"
-                            className="facet-item"
-                            onClick={() => {
-                              setClientCategory((prev) => (prev === label ? "" : label));
-                              setClientBrand("");
-                              setActiveView("cards");
-                            }}
-                          >
-                            <span>{label}</span>
-                            <span className="facet-count">{c.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div className="facet-box">
-                    <h3 className="facet-title">Brands</h3>
-                    <div className="facet-list">
-                      {response.filtering.brands.map((b) => {
-                        const label = b.name || b.label || "Brand";
-                        return (
-                          <button
-                            key={label}
-                            type="button"
-                            className="facet-item"
-                            onClick={() => {
-                              setClientBrand((prev) => (prev === label ? "" : label));
-                              setClientCategory("");
-                              setActiveView("cards");
-                            }}
-                          >
-                            <span>{label}</span>
-                            <span className="facet-count">{b.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  <div className="facet-box">
-                    <h3 className="facet-title">Dietary &amp; Deals</h3>
-                    <div className="facet-list">
-                      {response.filtering.dietary.map((d) => {
-                        const label = d.label || d.name || "Option";
-                        return (
-                          <button
-                            key={label}
-                            type="button"
-                            className="facet-item"
-                            onClick={() => {
-                              setClientFlag(
-                                label === "Organic" ? "organic" : label === "Limited Time Deal" ? "deal" : "all"
-                              );
-                              setActiveView("cards");
-                            }}
-                          >
-                            <span>{label}</span>
-                            <span className="facet-count">{d.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </thead>
+                  <tbody>
+                    {paginatedItems.map((item, idx) => (
+                      <tr key={`${item.asin}-${startIndex + idx}`}>
+                        <td className="mono">{startIndex + idx + 1}</td>
+                        <td className="mono">{item.asin}</td>
+                        <td className="table-title-cell">{item.title}</td>
+                        <td>{item.brand || "—"}</td>
+                        <td className="mono">{item.price}</td>
+                        <td className="mono">{item.mrp || "—"}</td>
+                        <td>{item.unit_price || "—"}</td>
+                        <td>{item.stars > 0 ? `★ ${item.stars.toFixed(1)}` : "—"}</td>
+                        <td className="mono">{item.total_reviews.toLocaleString("en-US")}</td>
+                        <td>
+                          <div className="badge-row">
+                            {item.sponsored && <span className="tiny-badge b-best">Ad</span>}
+                            {item.is_organic_food && <span className="tiny-badge b-organic">Organic</span>}
+                            {item.is_prime && <span className="tiny-badge b-prime">Prime</span>}
+                            {item.limited_time_deal && <span className="tiny-badge b-deal">Deal</span>}
+                          </div>
+                        </td>
+                        <td>
+                          {item.url && isSafeHttpUrl(item.url) ? (
+                            <a href={item.url} target="_blank" rel="noopener noreferrer" className="open-link">
+                              Open
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
           )}
 
           {!isRunning && response && activeView === "json" && (
@@ -970,61 +841,55 @@ export default function App() {
               <JsonViewer data={response.raw} />
             </div>
           )}
-
-          {!isRunning && showNoFilterMatch && (
-            <div className="empty-state">
-              <h3>No items match your active filter</h3>
-              <p>Clear your filter text or badge selection to view all extracted results.</p>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => {
-                  setClientFilterText("");
-                  setClientFlag("all");
-                  setClientCategory("");
-                  setClientBrand("");
-                }}
-              >
-                Clear Filters
-              </button>
-            </div>
-          )}
         </div>
 
-        {!isRunning && response?.pagination && (
+        {showPaginationBar && (
           <div className="pagination-bar">
             <span>
-              Page {response.pagination.current_page} of {response.pagination.total_pages} •{" "}
-              {response.pagination.results_per_page} items
+              Showing <strong>{startIndex + 1}–{endIndex}</strong> of <strong>{totalItems}</strong> results • Page{" "}
+              <strong>{safeCurrentPage}</strong> of <strong>{totalPages}</strong> ({RESULTS_PER_PAGE}/page)
+              {response?.pagination && (
+                <span className="api-page-tag">API Page {response.pagination.current_page}</span>
+              )}
             </span>
-            <div className="page-buttons">
-              <button
-                type="button"
-                className="page-btn"
-                disabled={response.pagination.current_page <= 1}
-                onClick={() => handleGoToPage(response.pagination!.current_page - 1)}
-              >
-                Prev
-              </button>
-              {[1, 2, 3, 4, 5].map((num) => (
+
+            {totalPages > 1 && (
+              <div className="page-buttons" role="navigation" aria-label="Results pagination">
                 <button
-                  key={num}
                   type="button"
-                  className={`page-btn${num === response.pagination!.current_page ? " active" : ""}`}
-                  onClick={() => handleGoToPage(num)}
+                  className="page-btn"
+                  disabled={safeCurrentPage <= 1}
+                  onClick={() => handleChangePage(safeCurrentPage - 1)}
                 >
-                  {num}
+                  Prev
                 </button>
-              ))}
-              <button
-                type="button"
-                className="page-btn"
-                disabled={response.pagination.current_page >= response.pagination.total_pages}
-                onClick={() => handleGoToPage(response.pagination!.current_page + 1)}
-              >
-                Next
-              </button>
-            </div>
+                {pageNumbers.map((entry, idx) =>
+                  entry === "ellipsis" ? (
+                    <span key={`e-${idx}`} className="page-ellipsis" aria-hidden="true">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={entry}
+                      type="button"
+                      className={`page-btn${entry === safeCurrentPage ? " active" : ""}`}
+                      aria-current={entry === safeCurrentPage ? "page" : undefined}
+                      onClick={() => handleChangePage(entry)}
+                    >
+                      {entry}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  className="page-btn"
+                  disabled={safeCurrentPage >= totalPages}
+                  onClick={() => handleChangePage(safeCurrentPage + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>
