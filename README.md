@@ -2,14 +2,17 @@
 
 Collect Amazon Fresh product data, from prices to stock status, with the open-source **GcrawlAI** API and save it as clean JSON or CSV for price tracking and market research.
 
-A standalone, zero-dependency web application based on the **GcrawlAI Amazon Fresh Extractor** (`POST /api/v1/amazon-fresh`) flow and UI.
-
-> **Local Demo Mode:** Out of the box, this app runs fully client-side with realistic sample Amazon Fresh grocery data so you can explore the full extraction flow, regional ZIP validation, result filtering, sorting, pagination, spell-check hints, JSON/CSV exports, and live code snippets without an API key or backend.
+A standalone **React + TypeScript + Vite** web application based on the **GcrawlAI Amazon Fresh Extractor** (`POST /api/v1/amazon-fresh`) flow and UI — featuring **manual API key entry (Live API Mode)** alongside an instant **Local Demo Mode**.
 
 ---
 
 ## Features
 
+- **Manual API Key Flow (Session Memory Only)**
+  - Enter your own GcrawlAI `X-API-Key` manually in the UI with show/hide toggle, masked display (`gc-••••••1234`), and **Clear Key** button
+  - Toggle seamlessly between **Live API Mode** and **Demo Mode**
+  - Configurable endpoint URL (HTTPS or same-origin proxy path like `/gc/api/v1/amazon-fresh` via built-in Vite dev proxy to avoid CORS in local dev)
+  - API keys are kept strictly in React memory — **never** stored in `localStorage`, `sessionStorage`, cookies, or logs
 - **5 Supported Regional Amazon Fresh Stores**
   - `amazon.com` (US • USD `$`)
   - `amazon.co.uk` (UK • GBP `£`)
@@ -19,41 +22,62 @@ A standalone, zero-dependency web application based on the **GcrawlAI Amazon Fre
 - **Live Delivery ZIP / Postal Code Validation** per store format
 - **5 Result Types**: `all`, `filtering`, `pagination` (pages 1–20), `sorting` (6 sort options), `spell_check`
 - **5 Interactive Output Views**: **Cards**, **Table**, **Filters**, **JSON** (syntax-highlighted), and **Request** payload
-- **Client-Side Search & Badge Filtering**: filter by Organic, Prime, Deals, Sponsored, brand, or category
-- **Exports**: Copy JSON, Download JSON, Export CSV (formula-injection safe)
-- **Live Code Snippet Generator**: synced `cURL`, `Python`, `JavaScript`, and `Node.js` snippets
+- **Exports & Snippets**: Copy JSON, Download JSON, Export CSV (formula-injection safe), and live-synced `cURL`, `Python`, `JavaScript`, and `Node.js` snippets
 - **Light / Dark Theme Toggle**
-- **Responsive Design** with zero external CDN dependencies
 
 ---
 
 ## Project Structure
 
 ```text
-amazon-fresh-groceries-extractor/
-├── index.html   # Standalone app shell with strict CSP
-├── styles.css   # Responsive light/dark theme styling
-├── app.js       # Validation, demo engine, safe DOM rendering & exports
-├── .gitignore
-├── LICENSE
-└── README.md
+amazon-fresh-grocery-scraper/
+├── index.html                        # Vite entry HTML (strict CSP)
+├── package.json                      # React 19 + TypeScript + Vite scripts
+├── tsconfig.json                     # Strict TypeScript config
+├── vite.config.ts                    # Dev server (127.0.0.1:5173) + optional /gc proxy
+├── .env.example                      # Optional VITE_AMAZON_FRESH_API_URL override
+└── src/
+    ├── main.tsx                      # React bootstrap
+    ├── App.tsx                       # Main extractor UI & state orchestrator
+    ├── styles.css                    # Responsive light/dark theme design system
+    ├── vite-env.d.ts
+    ├── types/fresh.ts                # TypeScript interfaces
+    ├── config/amazonFresh.ts         # Stores, ZIP regexes, result types, sort modes
+    ├── utils/validation.ts           # Query, ZIP, page, API key & URL validation + masking
+    ├── utils/export.ts               # Formula-safe CSV, JSON download & clipboard helpers
+    ├── data/mockCatalog.ts           # Demo Mode sample Amazon Fresh catalog
+    ├── services/amazonFreshApi.ts    # Live POST /api/v1/amazon-fresh client & normalizer
+    └── components/
+        ├── ApiKeyPanel.tsx           # Manual API key input, mode switch & endpoint selector
+        ├── CustomDropdown.tsx        # Accessible custom dropdown component
+        ├── GroceryIcon.tsx           # Inline SVG grocery category icons
+        └── JsonViewer.tsx            # Safe JSX syntax-highlighted JSON viewer
 ```
 
 ---
 
-## Run Locally
-
-Open `index.html` directly in a browser, or serve it locally bound to `127.0.0.1`:
+## Getting Started
 
 ```bash
-# Python 3
-python -m http.server 4173 --bind 127.0.0.1
-
-# or Node.js (serve)
-npx serve -l tcp://127.0.0.1:4173 .
+npm install
+npm run dev
 ```
 
-Then visit `http://127.0.0.1:4173`.
+Open `http://127.0.0.1:5173` in your browser.
+
+### Using Your Own API Key (Live Mode)
+1. Paste your GcrawlAI `X-API-Key` into the **API Key & Execution Mode** panel.
+2. Click **Apply Key & Use Live**.
+3. (Optional, if direct browser requests hit CORS locally) Click **Endpoint → Vite Dev Proxy (`/gc/api/v1/amazon-fresh`)**.
+4. Enter a grocery query + valid regional ZIP code and click **Run Live Extractor**.
+
+### Build & Typecheck
+
+```bash
+npm run typecheck
+npm run build
+npm run preview
+```
 
 ---
 
@@ -82,16 +106,11 @@ Then visit `http://127.0.0.1:4173`.
 
 ## Security Notes
 
-- **Strict CSP** (`default-src 'self'; script-src 'self'; style-src 'self'`) with zero inline scripts, inline styles, or external CDNs.
-- **Safe DOM Manipulation**: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, or `eval`.
-- **CSV Injection Protection**: cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are safely neutralized.
-- **Live API Integration (BFF Pattern)**: to connect to the live `https://gcrawlai.com/gc/api/v1/amazon-fresh` API, proxy requests through a server-side Backend-for-Frontend (BFF) that stores `X-API-Key` securely in server environment variables. Never embed API keys in client-side JavaScript.
-
----
-
-## Deploy
-
-Because the project is pure static HTML/CSS/JS, you can deploy it directly to **GitHub Pages**, **Vercel**, **Netlify**, or **Cloudflare Pages** with no build step required.
+- **In-memory API key handling:** Never stored in `localStorage`, `sessionStorage`, cookies, or code snippets.
+- **Strict CSP** (`default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://gcrawlai.com`).
+- **Safe rendering:** Pure React JSX auto-escaping — zero `dangerouslySetInnerHTML`, `innerHTML`, or `eval`.
+- **CSV injection protection:** Neutralizes cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r`.
+- **Production recommendation:** For public multi-user deployments, route requests through an authenticated Backend-for-Frontend (BFF) so API keys never leave your server.
 
 ## License
 

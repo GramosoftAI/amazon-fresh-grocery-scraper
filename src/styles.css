@@ -1797,3 +1797,246 @@ html.dark-theme .navbar {
     flex: 1;
   }
 }
+
+/* React Manual API Key Flow & Mode Switch */
+.nav-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.nav-mode-pill.demo {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.nav-mode-pill.live {
+  background: var(--fresh-soft);
+  border-color: var(--fresh-border);
+  color: var(--fresh-dark);
+}
+
+.nav-mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.api-key-card {
+  overflow: hidden;
+  border-color: var(--primary-border);
+}
+
+.api-key-header {
+  align-items: center;
+}
+
+.api-key-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.api-key-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mode-switch {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  gap: 4px;
+}
+
+.mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mode-btn.active.demo {
+  background: var(--bg-card);
+  color: var(--amber);
+  box-shadow: var(--shadow-xs);
+}
+
+.mode-btn.active.live {
+  background: var(--fresh);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.api-key-body {
+  padding: 18px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.api-key-grid {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.api-key-input-col {
+  flex: 1;
+  min-width: 260px;
+}
+
+.api-key-wrap input {
+  padding-right: 64px;
+}
+
+.eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.eye-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.api-key-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.key-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fresh-dark);
+  background: var(--fresh-soft);
+  border: 1px solid var(--fresh-border);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.key-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fresh);
+}
+
+.advanced-endpoint-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-page);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.endpoint-quick-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.security-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--bg-page);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+}
+
+.live-badge {
+  background: var(--fresh-soft);
+  border-color: var(--fresh-border);
+  color: var(--fresh-dark);
+}
+
+.live-badge .sim-dot {
+  background: var(--fresh);
+}
+
+.status-error {
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.error-banner {
+  margin: 14px 22px 0;
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--rose-soft);
+  border: 1px solid var(--rose-border);
+  color: var(--rose);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.product-img {
+  max-height: 98px;
+  max-width: 85%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+@media (max-width: 780px) {
+  .api-key-actions {
+    width: 100%;
+  }
+
+  .api-key-actions .btn {
+    flex: 1;
+  }
+
+  .nav-mode-pill {
+    display: none;
+  }
+}
