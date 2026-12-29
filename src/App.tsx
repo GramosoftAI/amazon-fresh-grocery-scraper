@@ -17,6 +17,8 @@ import type {
   AmazonFreshRequestPayload,
   AmazonFreshResultType,
   AmazonFreshSort,
+  ClientSort,
+  FlagFilter,
   NormalizedFreshResponse,
   OutputView,
   ToastItem,
@@ -53,6 +55,14 @@ const SORT_DROPDOWN_OPTIONS: DropdownOption[] = SORT_OPTIONS.map((s) => ({
   subtitle: s.desc,
 }));
 
+const CLIENT_SORT_OPTIONS: DropdownOption[] = [
+  { value: "position", title: "Order: Extracted", subtitle: "Original API ranking order" },
+  { value: "price-asc", title: "Price: Low to High", subtitle: "Lowest extracted price first" },
+  { value: "price-desc", title: "Price: High to Low", subtitle: "Highest extracted price first" },
+  { value: "rating-desc", title: "Highest Rated", subtitle: "Top star rating first" },
+  { value: "reviews-desc", title: "Most Reviewed", subtitle: "Highest review count first" },
+];
+
 function buildPageNumbers(current: number, total: number): (number | "ellipsis")[] {
   if (total <= 7) {
     return Array.from({ length: total }, (_, idx) => idx + 1);
@@ -86,6 +96,11 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState(1);
   const [statusLabel, setStatusLabel] = useState("Idle");
   const [statusTone, setStatusTone] = useState<"idle" | "running" | "success" | "error">("idle");
+
+  // Client-side result filtering & sorting
+  const [clientFilterText, setClientFilterText] = useState("");
+  const [clientFlag, setClientFlag] = useState<FlagFilter>("all");
+  const [clientSort, setClientSort] = useState<ClientSort>("position");
 
   // Toast notifications
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -175,6 +190,9 @@ export default function App() {
         if (controller.signal.aborted) return;
         setResponse(liveRes);
         setCurrentPage(1);
+        setClientFilterText("");
+        setClientFlag("all");
+        setClientSort("position");
         setStatusLabel(`${liveRes.status_code} OK • ${liveRes.scraping_time}`);
         setStatusTone("success");
         notify(`Extracted ${liveRes.items.length} items from ${liveRes.domain}.`, "success");
@@ -216,20 +234,51 @@ export default function App() {
     setApiError(null);
     setResponse(null);
     setCurrentPage(1);
+    setClientFilterText("");
+    setClientFlag("all");
+    setClientSort("position");
     setStatusLabel("Idle");
     setStatusTone("idle");
   };
 
+  // Client-side filtering & sorting
+  const filteredItems = useMemo(() => {
+    if (!response) return [];
+    let items = [...response.items];
+
+    const q = clientFilterText.trim().toLowerCase();
+    if (q) {
+      items = items.filter(
+        (r) =>
+          r.title.toLowerCase().includes(q) ||
+          r.brand.toLowerCase().includes(q) ||
+          r.category.toLowerCase().includes(q) ||
+          r.asin.toLowerCase().includes(q)
+      );
+    }
+
+    if (clientFlag === "organic") items = items.filter((r) => r.is_organic_food);
+    else if (clientFlag === "prime") items = items.filter((r) => r.is_prime);
+    else if (clientFlag === "deal") items = items.filter((r) => r.limited_time_deal);
+    else if (clientFlag === "sponsored") items = items.filter((r) => r.sponsored);
+
+    if (clientSort === "price-asc") items.sort((a, b) => a.extracted_price - b.extracted_price);
+    else if (clientSort === "price-desc") items.sort((a, b) => b.extracted_price - a.extracted_price);
+    else if (clientSort === "rating-desc") items.sort((a, b) => b.stars - a.stars || b.total_reviews - a.total_reviews);
+    else if (clientSort === "reviews-desc") items.sort((a, b) => b.total_reviews - a.total_reviews);
+
+    return items;
+  }, [response, clientFilterText, clientFlag, clientSort]);
+
   // Client-side pagination: 10 results per page by default
-  const allItems = response?.items ?? [];
-  const totalItems = allItems.length;
+  const totalItems = filteredItems.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / RESULTS_PER_PAGE));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (safeCurrentPage - 1) * RESULTS_PER_PAGE;
   const endIndex = Math.min(startIndex + RESULTS_PER_PAGE, totalItems);
   const paginatedItems = useMemo(
-    () => allItems.slice(startIndex, startIndex + RESULTS_PER_PAGE),
-    [allItems, startIndex]
+    () => filteredItems.slice(startIndex, startIndex + RESULTS_PER_PAGE),
+    [filteredItems, startIndex]
   );
   const pageNumbers = useMemo(
     () => buildPageNumbers(safeCurrentPage, totalPages),
@@ -276,11 +325,19 @@ export default function App() {
     if (!response) return;
     downloadFile(
       `amazon_fresh_${sanitizeFilenameSegment(query)}.csv`,
-      buildCsv(response.items),
+      buildCsv(filteredItems),
       "text/csv;charset=utf-8"
     );
-    notify(`Exported ${response.items.length} rows to CSV.`, "success");
+    notify(`Exported ${filteredItems.length} rows to CSV.`, "success");
   };
+
+  const showFilterBar =
+    !isRunning &&
+    Boolean(response) &&
+    (response?.items.length ?? 0) > 0 &&
+    (activeView === "cards" || activeView === "table");
+
+  const showNoFilterMatch = showFilterBar && filteredItems.length === 0;
 
   const showPaginationBar =
     !isRunning &&
@@ -637,6 +694,72 @@ export default function App() {
           </div>
         )}
 
+        {showFilterBar && (
+          <div className="results-filter-bar">
+            <div className="filter-search-wrap">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Filter by title, brand, ASIN..."
+                autoComplete="off"
+                value={clientFilterText}
+                onChange={(e) => {
+                  setClientFilterText(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+              {clientFilterText && (
+                <button
+                  type="button"
+                  className="filter-clear-btn"
+                  aria-label="Clear filter text"
+                  onClick={() => {
+                    setClientFilterText("");
+                    setCurrentPage(1);
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            <div className="filter-pills">
+              {(["all", "organic", "prime", "deal", "sponsored"] as FlagFilter[]).map((flag) => (
+                <button
+                  key={flag}
+                  type="button"
+                  className={`mini-filter${clientFlag === flag ? " active" : ""}`}
+                  onClick={() => {
+                    setClientFlag(flag);
+                    setCurrentPage(1);
+                  }}
+                >
+                  {flag === "deal" ? "Deals" : flag.charAt(0).toUpperCase() + flag.slice(1)}
+                </button>
+              ))}
+            </div>
+
+            <div className="filter-sort-dropdown">
+              <span id="clientSortLabel" className="sr-only">
+                Sort extracted results
+              </span>
+              <CustomDropdown
+                id="clientSortTrigger"
+                labelId="clientSortLabel"
+                value={clientSort}
+                options={CLIENT_SORT_OPTIONS}
+                onChange={(val) => {
+                  setClientSort(val as ClientSort);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="results-body">
           {isRunning && (
             <div className="skeleton-grid" aria-label="Loading extraction results">
@@ -686,7 +809,26 @@ export default function App() {
             </div>
           )}
 
-          {!isRunning && response && activeView === "cards" && (
+          {!isRunning && showNoFilterMatch && (
+            <div className="empty-state">
+              <h3>No items match your active filter</h3>
+              <p>Clear your filter search or badge selection to view all extracted results.</p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setClientFilterText("");
+                  setClientFlag("all");
+                  setClientSort("position");
+                  setCurrentPage(1);
+                }}
+              >
+                Clear Filters
+              </button>
+            </div>
+          )}
+
+          {!isRunning && response && activeView === "cards" && !showNoFilterMatch && (
             response.items.length === 0 ? (
               <div className="empty-state">
                 <h3>No product items in this response</h3>
@@ -771,7 +913,7 @@ export default function App() {
             )
           )}
 
-          {!isRunning && response && activeView === "table" && (
+          {!isRunning && response && activeView === "table" && !showNoFilterMatch && (
             response.items.length === 0 ? (
               <div className="empty-state">
                 <h3>No product items in this response</h3>
