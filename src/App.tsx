@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import heroIllustration from "./assets/amazon-fresh-hero.png";
 import CustomDropdown, { type DropdownOption } from "./components/CustomDropdown";
+import GcrawlFooter from "./components/GcrawlFooter";
+import GcrawlHeader from "./components/GcrawlHeader";
 import JsonViewer from "./components/JsonViewer";
 import {
   DEFAULT_API_ENDPOINT,
@@ -346,7 +348,9 @@ export default function App() {
     (activeView === "cards" || activeView === "table");
 
   return (
-    <main className="workspace">
+    <div className="page-shell">
+      <GcrawlHeader />
+      <main className="workspace">
       {/* Section 1: Top Split Hero (Mobile: Image Top, Content Bottom | Desktop: Left Content, Right Image) */}
       <section className="hero-split" aria-labelledby="heroTitle">
         <div className="hero-left">
@@ -1043,6 +1047,8 @@ export default function App() {
           </div>
         ))}
       </div>
-    </main>
+      </main>
+      <GcrawlFooter />
+    </div>
   );
 }
