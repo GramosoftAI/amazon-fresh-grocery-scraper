@@ -1,4 +1,5 @@
 import { MAX_PAGE, getDomainMeta } from "../config/amazonFresh";
+import { buildApiRequestHeaders } from "../config/apiKey";
 import type {
   AmazonFreshRequestPayload,
   FreshFiltering,
@@ -177,13 +178,7 @@ export async function runLiveAmazonFreshExtraction(params: {
     throw new Error(endpointCheck.message || "Invalid API endpoint URL.");
   }
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  const trimmedKey = (params.apiKey || "").trim();
-  if (trimmedKey) {
-    headers["X-API-Key"] = trimmedKey;
-  }
+  const headers = buildApiRequestHeaders(params.apiKey);
 
   const startedAt = performance.now();
   const res = await fetch(params.endpoint.trim(), {

@@ -53,10 +53,6 @@ const SORT_DROPDOWN_OPTIONS: DropdownOption[] = SORT_OPTIONS.map((s) => ({
   subtitle: s.desc,
 }));
 
-// TODO(security): For public production deployments, proxy /gc/api/v1/amazon-fresh
-// through a server-side Backend-for-Frontend (BFF) so API keys never ship to the browser.
-const CONFIGURED_API_KEY = (import.meta.env.VITE_GCRAWL_API_KEY || "").trim();
-
 export default function App() {
   // Amazon Fresh extractor parameters
   const [query, setQuery] = useState("");
@@ -163,7 +159,6 @@ export default function App() {
       try {
         const liveRes = await runLiveAmazonFreshExtraction({
           endpoint: DEFAULT_API_ENDPOINT,
-          apiKey: CONFIGURED_API_KEY,
           payload: targetPayload,
           signal: controller.signal,
         });
@@ -533,11 +528,6 @@ export default function App() {
           )}
 
           <div className="form-footer">
-            <div className="payload-preview">
-              <span className="payload-tag">BODY</span>
-              <code className="mono payload-text">{JSON.stringify(payload)}</code>
-            </div>
-
             <div className="form-buttons">
               <button type="button" className="btn btn-secondary" onClick={handleReset} disabled={isRunning}>
                 Reset

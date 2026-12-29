@@ -10,16 +10,21 @@ A focused **React + TypeScript + Vite** web app styled with the **GcrawlAI** des
 
 ---
 
-## Configuration
+## API Key Configuration (One-Time Setup)
 
-Copy `.env.example` to `.env` and configure your endpoint and API key (never commit `.env`):
+Open the local gitignored **`.env`** file at the project root (or copy `.env.example` to `.env`), enter your GcrawlAI API key once, and save:
 
 ```env
 VITE_AMAZON_FRESH_API_URL=/gc/api/v1/amazon-fresh
-VITE_GCRAWL_API_KEY=your_api_key_here
+GCRAWL_API_KEY=gc-your-api-key-here
 ```
 
-> **Production Security Note:** For public multi-user deployments, omit `VITE_GCRAWL_API_KEY` from the browser bundle and proxy `/gc/api/v1/amazon-fresh` through an authenticated server-side Backend-for-Frontend (BFF) that attaches `X-API-Key` from server secrets.
+- Every request automatically attaches `X-API-Key` in the HTTP header:
+  - In **local dev** (`npm run dev`), `vite.config.ts` reads `GCRAWL_API_KEY` from `.env` and injects the `X-API-Key` header server-side on the `/gc` proxy — keeping your key out of the browser JS bundle.
+  - [src/config/apiKey.ts](./src/config/apiKey.ts) centralizes `buildApiRequestHeaders()` for `src/services/amazonFreshApi.ts` (and supports optional `VITE_GCRAWL_API_KEY` only if explicitly needed).
+- `.env` is ignored by `.gitignore` so your API key is never committed to GitHub.
+
+> **Production Security Note:** For public multi-user deployments, keep `GCRAWL_API_KEY` strictly on your server / Backend-for-Frontend (BFF) and never expose it in `VITE_*` browser bundles.
 
 ---
 
